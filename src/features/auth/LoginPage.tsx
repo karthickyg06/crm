@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,18 +11,51 @@ import {
   firstAuthorizedPath,
   loginWithPassword,
 } from "@/features/auth/authStore";
+import {
+  resendSignupVerification,
+  signInWithPassword,
+} from "@/features/auth/supabase/client-auth";
+import { WORKSPACE_PATH } from "@/features/auth/supabase/types";
+import { getAppMode } from "@/lib/supabase/mode";
+
+const loginRoute = getRouteApi("/login");
+
+function reasonMessage(reason?: string) {
+  switch (reason) {
+    case "auth-required":
+      return "Sign in to continue.";
+    case "verify-email":
+      return "Confirm your email address before accessing your workspace.";
+    case "password-updated":
+      return "Password updated. Sign in with your new password.";
+    case "registered":
+      return "Account created. Check your email to verify, then sign in.";
+    case "profile-suspended":
+    case "profile_suspended":
+      return "This profile is suspended. Contact a platform administrator.";
+    case "supabase-auth-pending":
+      return null;
+    default:
+      return null;
+  }
+}
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const search = loginRoute.useSearch();
+  const appMode = getAppMode();
+  const supabaseMode = appMode === "supabase";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [info, setInfo] = useState(reasonMessage(search.reason) ?? "");
   const [busy, setBusy] = useState(false);
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
+    setInfo("");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Enter a valid email address.");
       return;
@@ -33,12 +66,44 @@ export function LoginPage() {
     }
     setBusy(true);
     try {
+      if (supabaseMode) {
+        const result = await signInWithPassword(email, password);
+        const confirmed = Boolean(result.user?.email_confirmed_at);
+        if (!confirmed) {
+          setInfo(
+            "Your email is not verified yet. Check your inbox or resend verification.",
+          );
+          return;
+        }
+        toast(
+          `Welcome back${result.user?.email ? `, ${result.user.email}` : ""}.`,
+        );
+        void navigate({ to: WORKSPACE_PATH });
+        return;
+      }
       await ensureAuthBootstrapped();
       const user = await loginWithPassword(email, password);
       toast(`Welcome back, ${user.name}.`);
       void navigate({ to: firstAuthorizedPath(user) });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onResend = async () => {
+    setError("");
+    if (!email.trim()) {
+      setError("Enter your email address to resend verification.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await resendSignupVerification(email);
+      setInfo("Verification email sent if the account exists.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to resend email.");
     } finally {
       setBusy(false);
     }
@@ -105,6 +170,12 @@ export function LoginPage() {
             </div>
           </FormField>
 
+          {info ? (
+            <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+              {info}
+            </p>
+          ) : null}
+
           {error ? (
             <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {error}
@@ -120,10 +191,35 @@ export function LoginPage() {
           </Button>
         </form>
 
+        {supabaseMode ? (
+          <div className="mt-4 flex flex-col gap-2 text-center text-xs text-muted-foreground">
+            <Link
+              to="/forgot-password"
+              className="text-[#2F6BFF] hover:underline"
+            >
+              Forgot password?
+            </Link>
+            <button
+              type="button"
+              className="text-[#2F6BFF] hover:underline"
+              onClick={() => void onResend()}
+              disabled={busy}
+            >
+              Resend verification email
+            </button>
+            <p>
+              Need an account?{" "}
+              <Link to="/register" className="text-[#2F6BFF] hover:underline">
+                Create one
+              </Link>
+            </p>
+          </div>
+        ) : null}
+
         <p className="mt-6 text-center text-[11px] leading-relaxed text-muted-foreground">
-          Demo authentication for local presentation only. Not production
-          security. Credentials are verified with PBKDF2 in the browser and
-          stored locally.
+          {supabaseMode
+            ? "YAGLOB_APP_MODE=supabase — secure email/password authentication. CRM modules unlock after Phase 5 RBAC."
+            : "Demo authentication for local presentation only. Not production security. Credentials are verified with PBKDF2 in the browser and stored locally."}
         </p>
       </div>
     </div>

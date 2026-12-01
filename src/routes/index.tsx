@@ -1,8 +1,7 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { DashboardPage } from "@/features/crm/pages";
-import { firstAuthorizedPath, userCan } from "@/features/auth/authStore";
-import { requireAuthSession } from "@/features/auth/guards";
+import { requireModuleAccess } from "@/features/auth/guards";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,10 +23,7 @@ export const Route = createFileRoute("/")({
     ],
   }),
   beforeLoad: async () => {
-    const user = await requireAuthSession();
-    if (!userCan(user, "dashboard", "view")) {
-      throw redirect({ to: firstAuthorizedPath(user) });
-    }
+    await requireModuleAccess("dashboard", "view");
   },
   component: DashboardPage,
 });

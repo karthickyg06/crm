@@ -1,3 +1,5 @@
+import { isSupabaseMode } from "@/lib/supabase/mode";
+
 import {
   DEMO_ADMIN_EMAIL,
   DEMO_ADMIN_PASSWORD,
@@ -18,6 +20,15 @@ import type {
   ModulePermission,
   RoleId,
 } from "./types";
+
+/** Demo auth is isolated from supabase mode (never used as a fallback). */
+export function assertDemoAuthAvailable() {
+  if (isSupabaseMode()) {
+    throw new Error(
+      "Demo authentication is disabled while YAGLOB_APP_MODE=supabase. Use Supabase email/password authentication.",
+    );
+  }
+}
 
 export const AUTH_STORE_VERSION = 1;
 const USERS_KEY = "yaglob.auth.users.v1";
@@ -150,6 +161,11 @@ export function setSession(session: AuthSession | null) {
 }
 
 export function getCurrentUser(): AuthUser | null {
+  // Fail closed: never grant demo sessions while running in supabase mode.
+  if (isSupabaseMode()) {
+    if (getSession()) setSession(null);
+    return null;
+  }
   const session = getSession();
   if (!session) return null;
   const user = getUserById(session.userId);
@@ -203,6 +219,7 @@ export function assertNotLastSuperAdmin(
 }
 
 export async function loginWithPassword(email: string, password: string) {
+  assertDemoAuthAvailable();
   await ensureAuthBootstrapped();
   const user = getUserByEmail(email);
   if (!user) {

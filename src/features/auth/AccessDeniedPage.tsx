@@ -31,7 +31,9 @@ export function AccessDeniedPage() {
             </Button>
           ) : null}
           <Button asChild variant="outline" className="rounded-xl">
-            <Link to="/login">Sign in with another account</Link>
+            <Link to="/login" search={{}}>
+              Sign in with another account
+            </Link>
           </Button>
         </div>
       </div>

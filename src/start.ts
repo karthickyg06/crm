@@ -34,6 +34,10 @@ const csrfMiddleware = createCsrfMiddleware({
 // requireSupabaseAuth server functions need. Add it by hand only if Lovable Cloud or a
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
+//
+// Supabase browser/server clients: src/lib/supabase/.
+// Phase 4 auth uses request-scoped createSupabaseServerClient + createServerFn
+// session validation (cookie refresh via @supabase/ssr). No service-role keys.
 export const startInstance = createStart(() => ({
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

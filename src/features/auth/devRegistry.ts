@@ -29,7 +29,7 @@ export type DevRegistryState = {
 };
 
 const DEV_KEY = "yaglob.dev.registry.v1";
-export const DEV_REGISTRY_VERSION = 3;
+export const DEV_REGISTRY_VERSION = 8;
 
 export const ROADMAP_PHASES = [
   "Phase 1 — Production Foundation",
@@ -300,6 +300,101 @@ function seedFeatures(): DevFeature[] {
       nextAction: "Migrate to Supabase Auth later.",
     }),
     item({
+      id: "supabase-connection-foundation",
+      name: "Supabase connection foundation",
+      description:
+        "Validated env, browser and request-scoped server clients, explicit demo/supabase modes, non-destructive connectivity.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Confirmed project jurfixizjquipugmgqtc. Demo mode default. Supabase mode fails closed; demo auth disabled in supabase mode. Secret keys are not read by app code.",
+      limitations:
+        "No schema, RLS, production auth, or data migration yet. Rotate any previously shared secret key before production.",
+      nextAction:
+        "Await approval for Phase 2 organization architecture and tenant schema.",
+      businessValue:
+        "Establishes a secure, reusable Supabase foundation without disrupting the working demo.",
+      dependencies: "Confirmed supabase-crm project, publishable key, Node 22.",
+    }),
+    item({
+      id: "tenancy-schema-prepared",
+      name: "Multi-tenant schema + RLS (Phase 2–3)",
+      description:
+        "Organizations, memberships, invitations, RBAC seed, FORCE RLS, provisioning and invitation RPCs applied on jurfixizjquipugmgqtc.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Nine remote MCP migrations (eight tenancy + public RPC wrappers). Live two-org isolation, privilege escalation, hashed single-use invites, and last-owner protection verified. Types regenerated.",
+      limitations:
+        "CRM/ERP business tables deferred to later phases. Synthetic isolation users remain in auth for re-test.",
+      nextAction: "Complete live auth tests; begin Phase 6 CRM migration.",
+      businessValue:
+        "Locks a secure shared-database tenancy model before auth cutover and module migration.",
+      dependencies: "Phase 1 Supabase foundation, approved architecture plan.",
+    }),
+    item({
+      id: "phase4-supabase-auth",
+      name: "Secure Supabase authentication (Phase 4)",
+      description:
+        "Email/password auth, SSR cookie sessions, verification, password recovery, org provisioning/invites/switching, and CRM route lock until Phase 5.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Demo mode isolated. Supabase mode never falls back to demo auth. Registration does not grant org access. Google OAuth disabled.",
+      limitations:
+        "Live Auth login deferred (synthetic users incomplete for GoTrue). Business modules still locked pending live authz + migration.",
+      nextAction: "Complete live auth smoke tests after Auth user repair.",
+      businessValue:
+        "Enables secure multi-user sign-in without exposing demo localStorage business data.",
+      dependencies:
+        "Phase 1–3 foundation, public RPC wrappers, Supabase Auth email.",
+    }),
+    item({
+      id: "phase5-server-rbac",
+      name: "Server-side RBAC and authorization (Phase 5)",
+      description:
+        "Tenant-scoped permission evaluation, membership checks, fail-closed guards, role-based workspace nav, and escalation-safe invitations.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Automated RBAC tests cover owner/employee grants, suspended access, platform-admin separation, and invite escalation. CRM_BUSINESS_ROUTES_ENABLED=false until live auth + module migration.",
+      limitations:
+        "Live authorization tests pending (Auth login blocked). CRM/ERP routes remain locked and do not load demo localStorage data in supabase mode.",
+      nextAction:
+        "Await live auth repair; resume live authorization tests after Auth login unblocked.",
+      businessValue:
+        "Prevents unauthorized module and action access even when UI controls are bypassed.",
+      dependencies:
+        "Phase 4 auth context, 67 permissions, 9 system roles, FORCE RLS.",
+    }),
+    item({
+      id: "phase6a-crm-migration-prep",
+      name: "CRM demo migration prep — leads/customers/deals (Phase 6A)",
+      description:
+        "Remote CRM schema on jurfixizjquipugmgqtc, demo-org isolation, export/import utilities, deterministic ID mapping for existing seed/localStorage data.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Schema + CRM import complete for yaglob-demo-crm. Destination: 20 customers (15 + 5 promoted accounts), 16 leads, 21 deals; deal total 7,313,000; mappings 57. ERP/workspace extras preserved for Phase 7. localStorage untouched. CRM_BUSINESS_ROUTES_ENABLED=false.",
+      limitations:
+        "Business routes locked. No Auth users. No Phase 6B/ERP import. Workspace leads missing value/createdOn defaulted to 0/''. Accounts/contacts not separate tables.",
+      nextAction:
+        "Approve Phase 6B CRM read path / UI wiring when ready; keep ERP import for Phase 7.",
+      businessValue:
+        "Moves durable CRM records toward Supabase as the single source of truth without inventing replacement demo data.",
+      dependencies: "Phase 5 RBAC, existing demoStore seeds/localStorage keys.",
+    }),
+    item({
       id: "reports",
       name: "Reports",
       description: "CSV exports for sales, payments, stock, GST.",
@@ -430,6 +525,9 @@ function seedRoadmapFeatures(
         "Production identity with session hardening and recovery flows.",
       phase: p1,
       priority: "P0",
+      notes: "Delivered in Platform track as phase4-supabase-auth.",
+      limitations: "Roadmap duplicate kept for historical ordering.",
+      nextAction: "Track Phase 5 server RBAC next.",
       businessValue:
         "Protects customer and financial data with enterprise-grade sign-in controls.",
       dependencies: "Supabase Auth or equivalent IdP.",
@@ -441,6 +539,9 @@ function seedRoadmapFeatures(
         "Enforce permissions on the server, not only in the browser.",
       phase: p1,
       priority: "P0",
+      notes: "Delivered in Platform track as phase5-server-rbac.",
+      limitations: "Roadmap duplicate kept for historical ordering.",
+      nextAction: "Proceed to CRM/ERP module migration after live auth.",
       businessValue:
         "Prevents unauthorized reads and writes even if client UI is bypassed.",
       dependencies: "Secure authentication, policy engine, API layer.",

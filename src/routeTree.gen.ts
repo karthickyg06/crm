@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccessDeniedRouteImport } from './routes/access-denied'
 import { Route as CustomersRouteImport } from './routes/customers'
 import { Route as DealsRouteImport } from './routes/deals'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as GoodsReceivingRouteImport } from './routes/goods-receiving'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as InvoicesRouteImport } from './routes/invoices'
@@ -22,9 +23,13 @@ import { Route as PaymentsRouteImport } from './routes/payments'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as PurchaseOrdersRouteImport } from './routes/purchase-orders'
 import { Route as QuotationsRouteImport } from './routes/quotations'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as VendorsRouteImport } from './routes/vendors'
+import { Route as WorkspaceRouteImport } from './routes/workspace'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsAdminAccessRouteImport } from './routes/settings.admin-access'
 import { Route as SettingsDevelopmentStatusRouteImport } from './routes/settings.development-status'
@@ -48,6 +53,11 @@ const CustomersRoute = CustomersRouteImport.update({
 const DealsRoute = DealsRouteImport.update({
   id: '/deals',
   path: '/deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GoodsReceivingRoute = GoodsReceivingRouteImport.update({
@@ -95,9 +105,19 @@ const QuotationsRoute = QuotationsRouteImport.update({
   path: '/quotations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -108,6 +128,16 @@ const SettingsRoute = SettingsRouteImport.update({
 const VendorsRoute = VendorsRouteImport.update({
   id: '/vendors',
   path: '/vendors',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceRoute = WorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
@@ -137,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/access-denied': typeof AccessDeniedRoute
   '/customers': typeof CustomersRoute
   '/deals': typeof DealsRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/goods-receiving': typeof GoodsReceivingRoute
   '/inventory': typeof InventoryRoute
   '/invoices': typeof InvoicesRoute
@@ -146,9 +177,13 @@ export interface FileRoutesByFullPath {
   '/products': typeof ProductsRoute
   '/purchase-orders': typeof PurchaseOrdersRoute
   '/quotations': typeof QuotationsRoute
+  '/register': typeof RegisterRoute
   '/reports': typeof ReportsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRouteWithChildren
   '/vendors': typeof VendorsRoute
+  '/workspace': typeof WorkspaceRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/settings/admin-access': typeof SettingsAdminAccessRoute
   '/settings/development-status': typeof SettingsDevelopmentStatusRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
@@ -159,6 +194,7 @@ export interface FileRoutesByTo {
   '/access-denied': typeof AccessDeniedRoute
   '/customers': typeof CustomersRoute
   '/deals': typeof DealsRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/goods-receiving': typeof GoodsReceivingRoute
   '/inventory': typeof InventoryRoute
   '/invoices': typeof InvoicesRoute
@@ -168,8 +204,12 @@ export interface FileRoutesByTo {
   '/products': typeof ProductsRoute
   '/purchase-orders': typeof PurchaseOrdersRoute
   '/quotations': typeof QuotationsRoute
+  '/register': typeof RegisterRoute
   '/reports': typeof ReportsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/vendors': typeof VendorsRoute
+  '/workspace': typeof WorkspaceRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/settings/admin-access': typeof SettingsAdminAccessRoute
   '/settings/development-status': typeof SettingsDevelopmentStatusRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
@@ -181,6 +221,7 @@ export interface FileRoutesById {
   '/access-denied': typeof AccessDeniedRoute
   '/customers': typeof CustomersRoute
   '/deals': typeof DealsRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/goods-receiving': typeof GoodsReceivingRoute
   '/inventory': typeof InventoryRoute
   '/invoices': typeof InvoicesRoute
@@ -190,9 +231,13 @@ export interface FileRoutesById {
   '/products': typeof ProductsRoute
   '/purchase-orders': typeof PurchaseOrdersRoute
   '/quotations': typeof QuotationsRoute
+  '/register': typeof RegisterRoute
   '/reports': typeof ReportsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRouteWithChildren
   '/vendors': typeof VendorsRoute
+  '/workspace': typeof WorkspaceRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/settings/admin-access': typeof SettingsAdminAccessRoute
   '/settings/development-status': typeof SettingsDevelopmentStatusRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
@@ -205,6 +250,7 @@ export interface FileRouteTypes {
     | '/access-denied'
     | '/customers'
     | '/deals'
+    | '/forgot-password'
     | '/goods-receiving'
     | '/inventory'
     | '/invoices'
@@ -214,9 +260,13 @@ export interface FileRouteTypes {
     | '/products'
     | '/purchase-orders'
     | '/quotations'
+    | '/register'
     | '/reports'
+    | '/reset-password'
     | '/settings'
     | '/vendors'
+    | '/workspace'
+    | '/auth/callback'
     | '/settings/admin-access'
     | '/settings/development-status'
     | '/settings/notifications'
@@ -227,6 +277,7 @@ export interface FileRouteTypes {
     | '/access-denied'
     | '/customers'
     | '/deals'
+    | '/forgot-password'
     | '/goods-receiving'
     | '/inventory'
     | '/invoices'
@@ -236,8 +287,12 @@ export interface FileRouteTypes {
     | '/products'
     | '/purchase-orders'
     | '/quotations'
+    | '/register'
     | '/reports'
+    | '/reset-password'
     | '/vendors'
+    | '/workspace'
+    | '/auth/callback'
     | '/settings/admin-access'
     | '/settings/development-status'
     | '/settings/notifications'
@@ -248,6 +303,7 @@ export interface FileRouteTypes {
     | '/access-denied'
     | '/customers'
     | '/deals'
+    | '/forgot-password'
     | '/goods-receiving'
     | '/inventory'
     | '/invoices'
@@ -257,9 +313,13 @@ export interface FileRouteTypes {
     | '/products'
     | '/purchase-orders'
     | '/quotations'
+    | '/register'
     | '/reports'
+    | '/reset-password'
     | '/settings'
     | '/vendors'
+    | '/workspace'
+    | '/auth/callback'
     | '/settings/admin-access'
     | '/settings/development-status'
     | '/settings/notifications'
@@ -271,6 +331,7 @@ export interface RootRouteChildren {
   AccessDeniedRoute: typeof AccessDeniedRoute
   CustomersRoute: typeof CustomersRoute
   DealsRoute: typeof DealsRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   GoodsReceivingRoute: typeof GoodsReceivingRoute
   InventoryRoute: typeof InventoryRoute
   InvoicesRoute: typeof InvoicesRoute
@@ -280,9 +341,13 @@ export interface RootRouteChildren {
   ProductsRoute: typeof ProductsRoute
   PurchaseOrdersRoute: typeof PurchaseOrdersRoute
   QuotationsRoute: typeof QuotationsRoute
+  RegisterRoute: typeof RegisterRoute
   ReportsRoute: typeof ReportsRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRouteWithChildren
   VendorsRoute: typeof VendorsRoute
+  WorkspaceRoute: typeof WorkspaceRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -313,6 +378,13 @@ declare module '@tanstack/react-router' {
       path: '/deals'
       fullPath: '/deals'
       preLoaderRoute: typeof DealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/goods-receiving': {
@@ -378,11 +450,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuotationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports': {
       id: '/reports'
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -397,6 +483,20 @@ declare module '@tanstack/react-router' {
       path: '/vendors'
       fullPath: '/vendors'
       preLoaderRoute: typeof VendorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace': {
+      id: '/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof WorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/': {
@@ -453,6 +553,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccessDeniedRoute: AccessDeniedRoute,
   CustomersRoute: CustomersRoute,
   DealsRoute: DealsRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   GoodsReceivingRoute: GoodsReceivingRoute,
   InventoryRoute: InventoryRoute,
   InvoicesRoute: InvoicesRoute,
@@ -462,9 +563,13 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsRoute: ProductsRoute,
   PurchaseOrdersRoute: PurchaseOrdersRoute,
   QuotationsRoute: QuotationsRoute,
+  RegisterRoute: RegisterRoute,
   ReportsRoute: ReportsRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRouteWithChildren,
   VendorsRoute: VendorsRoute,
+  WorkspaceRoute: WorkspaceRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
