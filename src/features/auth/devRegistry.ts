@@ -29,7 +29,7 @@ export type DevRegistryState = {
 };
 
 const DEV_KEY = "yaglob.dev.registry.v1";
-export const DEV_REGISTRY_VERSION = 8;
+export const DEV_REGISTRY_VERSION = 9;
 
 export const ROADMAP_PHASES = [
   "Phase 1 — Production Foundation",
@@ -389,10 +389,90 @@ function seedFeatures(): DevFeature[] {
       limitations:
         "Business routes locked. No Auth users. No Phase 6B/ERP import. Workspace leads missing value/createdOn defaulted to 0/''. Accounts/contacts not separate tables.",
       nextAction:
-        "Approve Phase 6B CRM read path / UI wiring when ready; keep ERP import for Phase 7.",
+        "Phase 6B read-only Leads path implemented locally; keep ERP import for Phase 7.",
       businessValue:
         "Moves durable CRM records toward Supabase as the single source of truth without inventing replacement demo data.",
       dependencies: "Phase 5 RBAC, existing demoStore seeds/localStorage keys.",
+    }),
+    item({
+      id: "phase6b-leads-supabase-read",
+      name: "Leads Supabase CRUD path (Phase 6B)",
+      description:
+        "Mode-split Leads facade with org-scoped Supabase create/read/update/delete, server validation, RBAC checks, and demoStore isolation. Conversion/import remain demo-only.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Implemented and locally mock-tested. CRM_BUSINESS_ROUTES_ENABLED remains false. Supabase mode never falls back to demoStore. Live remote mutation verification not executed.",
+      limitations:
+        "Live Auth users / authorized remote write verification pending. Route gate still locks /leads in supabase mode. Conversion and import not in Supabase mode.",
+      nextAction:
+        "Approve live authorized mutation verification, then conversion/import and route unlock as separate phases.",
+      businessValue:
+        "Lets authenticated tenants manage durable leads in Supabase without mixing demo browser storage.",
+      dependencies:
+        "Phase 6A CRM schema/import, Phase 5 RBAC, active organization cookie, publishable-key server client.",
+    }),
+    item({
+      id: "phase6c-customers-supabase",
+      name: "Customers Supabase CRUD path (Phase 6C)",
+      description:
+        "Mode-split Customers facade with org-scoped Supabase create/read/update/delete, server validation, RBAC checks, and demoStore isolation. Import remains demo-only.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Implemented and locally mock-tested. CRM_BUSINESS_ROUTES_ENABLED remains false. Supabase mode never falls back to demoStore. Live remote mutation verification not executed.",
+      limitations:
+        "Live Auth users / authorized remote write verification pending. Route gate still locks /customers in supabase mode. Import not in Supabase mode.",
+      nextAction:
+        "Approve live authorized mutation verification, then import and route unlock as separate phases.",
+      businessValue:
+        "Lets authenticated tenants manage durable customers in Supabase without mixing demo browser storage.",
+      dependencies:
+        "Phase 6A CRM schema/import, Phase 5 RBAC, active organization cookie, publishable-key server client.",
+    }),
+    item({
+      id: "phase6d-deals-supabase",
+      name: "Deals & Pipeline Supabase CRUD path (Phase 6D)",
+      description:
+        "Mode-split Deals facade with org-scoped Supabase create/read/update/stage/delete, same-org customer linkage, server validation, RBAC checks, and demoStore isolation.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Implemented and locally mock-tested. CRM_BUSINESS_ROUTES_ENABLED remains false. Supabase mode never falls back to demoStore. No separate status column; Won/Lost are stages. No lead_id on deals.",
+      limitations:
+        "Live Auth users / authorized remote write verification pending. Route gate still locks /deals in supabase mode. Lead association unsupported by schema. Existing UI has no drag-and-drop stage moves.",
+      nextAction:
+        "Approve live authorized mutation verification, then dashboard (Phase 6E) and route unlock as separate phases.",
+      businessValue:
+        "Lets authenticated tenants manage durable pipeline deals in Supabase without mixing demo browser storage.",
+      dependencies:
+        "Phase 6A CRM schema/import, Phase 6C customers path, Phase 5 RBAC, active organization cookie, publishable-key server client.",
+    }),
+    item({
+      id: "phase6e-crm-dashboard-supabase",
+      name: "CRM Dashboard Supabase aggregation (Phase 6E)",
+      description:
+        "Mode-split CRM dashboard facade with org-scoped leads/customers/deals aggregation, module view gating, period filters, and honest unavailable states for finance/inventory/activity.",
+      phase: "Platform",
+      status: "implemented",
+      testingStatus: "unit-covered",
+      priority: "P0",
+      notes:
+        "Implemented and locally mock-tested. CRM_BUSINESS_ROUTES_ENABLED remains false. Supabase mode never falls back to demoStore for CRM metrics. Finance/inventory remain demo-only until ERP schema phases.",
+      limitations:
+        "No activity/audit table. No invoices/payments/products tables for Supabase dashboard charts. Live authorized verification pending.",
+      nextAction:
+        "Approve live verification, then ERP finance/inventory dashboard slices and route unlock as separate phases.",
+      businessValue:
+        "Gives authenticated tenants an organization-scoped CRM overview without mixing demo browser storage.",
+      dependencies:
+        "Phase 6B/6C/6D CRM tables, Phase 5 RBAC, active organization cookie, publishable-key server client.",
     }),
     item({
       id: "reports",

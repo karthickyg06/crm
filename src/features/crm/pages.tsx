@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Activity,
@@ -95,6 +95,36 @@ import {
   type Lead,
 } from "@/features/crm/data";
 import {
+  areCustomerImportEnabled,
+  areCustomerMutationsEnabled,
+  createCustomerForUi,
+  deleteCustomerForUi,
+  getCustomerImportDisabledMessage,
+  listCustomersForUi,
+  updateCustomerForUi,
+} from "@/features/crm/customers/api";
+import {
+  loadCrmDashboardForUi,
+  type CrmDashboardSnapshot,
+  type DashboardPeriodKey,
+} from "@/features/crm/dashboard/api";
+import {
+  areDealMutationsEnabled,
+  createDealForUi,
+  deleteDealForUi,
+  listDealsForUi,
+  updateDealForUi,
+} from "@/features/crm/deals/api";
+import {
+  areLeadConversionImportEnabled,
+  areLeadMutationsEnabled,
+  createLeadForUi,
+  deleteLeadForUi,
+  getLeadMutationDisabledMessage,
+  listLeadsForUi,
+  updateLeadForUi,
+} from "@/features/crm/leads/api";
+import {
   convertLeadToCustomer,
   ensureDemoBootstrapped,
   listInvoiceIndex,
@@ -121,11 +151,11 @@ import {
 } from "@/features/erp/receiptService";
 import { useAuth } from "@/features/auth/useAuth";
 import {
-  computeDashboardMetrics,
   computeInvoiceSummary,
   formatLakhTick,
   type RevenueGranularity,
 } from "@/features/erp/selectors";
+import { isDemoMode } from "@/lib/supabase/mode";
 import {
   ImportExportToolbar,
   customersImportConfig,
@@ -199,7 +229,13 @@ function NameLink({ name, onClick }: { name: string; onClick: () => void }) {
   );
 }
 
-function DashboardActions() {
+function DashboardActions({
+  period,
+  onPeriodChange,
+}: {
+  period: DashboardPeriodKey;
+  onPeriodChange: (period: DashboardPeriodKey) => void;
+}) {
   const { can } = useAuth();
   const quickAdds = [
     can("leads", "create") ? (
@@ -226,7 +262,10 @@ function DashboardActions() {
 
   return (
     <div className="flex items-center gap-2">
-      <Select defaultValue="30-days">
+      <Select
+        value={period}
+        onValueChange={(value) => onPeriodChange(value as DashboardPeriodKey)}
+      >
         <SelectTrigger className="h-8 w-[132px] text-xs">
           <SelectValue />
         </SelectTrigger>
@@ -255,25 +294,94 @@ function DashboardActions() {
 }
 
 export function DashboardPage() {
-  ensureDemoBootstrapped();
-  ensureSeedInvoiceSnapshots();
   const { can } = useAuth();
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [granularity, setGranularity] = useState<RevenueGranularity>("month");
-  const metrics = computeDashboardMetrics({
-    year: selectedYear,
-    granularity,
-  });
-  const yearOptions = metrics.availableYears.length
-    ? metrics.availableYears
-    : [currentYear, currentYear - 1];
-  const showFinance = can("invoices", "view") || can("payments", "view");
-  const showRevenueChart = can("invoices", "view") || can("payments", "view");
-  const showCollections = can("payments", "view") || can("invoices", "view");
-  const showRecentInvoices = can("invoices", "view");
+  const [period, setPeriod] = useState<DashboardPeriodKey>("30-days");
+  const [snapshot, setSnapshot] = useState<CrmDashboardSnapshot | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const salesColumns: DataColumn<(typeof metrics.recentInvoices)[number]>[] = [
+  useEffect(() => {
+    if (isDemoMode()) {
+      ensureDemoBootstrapped();
+      ensureSeedInvoiceSnapshots();
+    }
+  }, []);
+
+  const canViewLeads = can("leads", "view");
+  const canViewCustomers = can("customers", "view");
+  const canViewDeals = can("deals", "view");
+  const canViewFinance = can("invoices", "view") || can("payments", "view");
+  const canViewInventory =
+    can("inventory", "view") || can("products", "view");
+
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = async () => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const next = await loadCrmDashboardForUi({
+          period,
+          year: selectedYear,
+          granularity,
+          canViewLeads,
+          canViewCustomers,
+          canViewDeals,
+          canViewFinance,
+          canViewInventory,
+        });
+        if (!cancelled) setSnapshot(next);
+      } catch (error) {
+        if (!cancelled) {
+          setSnapshot(null);
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load CRM dashboard metrics.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void refresh();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    period,
+    selectedYear,
+    granularity,
+    canViewLeads,
+    canViewCustomers,
+    canViewDeals,
+    canViewFinance,
+    canViewInventory,
+  ]);
+
+  const finance =
+    snapshot?.finance.available === true ? snapshot.finance : null;
+  const inventory =
+    snapshot?.inventory.available === true ? snapshot.inventory : null;
+  const yearOptions = finance?.availableYears.length
+    ? finance.availableYears
+    : [currentYear, currentYear - 1];
+  const showFinancePermission =
+    can("invoices", "view") || can("payments", "view");
+  const showRevenueChart = Boolean(finance) && showFinancePermission;
+  const showCollections = Boolean(finance) && showFinancePermission;
+  const showRecentInvoices = Boolean(finance) && can("invoices", "view");
+  const financeUnavailableReason =
+    snapshot && snapshot.finance.available === false
+      ? snapshot.finance.reason
+      : null;
+
+  const salesColumns: DataColumn<
+    NonNullable<typeof finance>["recentInvoices"][number]
+  >[] = [
     {
       id: "orderId",
       label: "Invoice #",
@@ -321,20 +429,58 @@ export function DashboardPage() {
     },
   ];
 
+  const metricUnavailable = (moduleError?: string) =>
+    moduleError ? "Unavailable" : "—";
+
   return (
     <AppShell>
       <PageHeader
         title="Welcome back,"
         description="Live totals from invoices, payments, and customers"
-        actions={<DashboardActions />}
+        actions={
+          <DashboardActions period={period} onPeriodChange={setPeriod} />
+        }
       />
+
+      {loading ? (
+        <div className="mb-4 text-sm text-muted-foreground">
+          Loading dashboard…
+        </div>
+      ) : null}
+      {loadError ? (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {loadError}
+        </div>
+      ) : null}
+      {financeUnavailableReason && showFinancePermission ? (
+        <div className="mb-4 rounded-xl border border-[#D7E4FF] bg-[#F8FBFF] px-4 py-3 text-sm text-muted-foreground">
+          {financeUnavailableReason}
+        </div>
+      ) : null}
+      {snapshot?.errors.leads ||
+      snapshot?.errors.customers ||
+      snapshot?.errors.deals ? (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          {[
+            snapshot.errors.leads,
+            snapshot.errors.customers,
+            snapshot.errors.deals,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </div>
+      ) : null}
 
       <MetricGrid>
         {can("invoices", "view") ? (
           <MetricCard
             icon={<ShoppingBag className="h-4 w-4" />}
             label="Invoice count (All Time)"
-            value={String(metrics.invoiceCount)}
+            value={
+              finance
+                ? String(finance.invoiceCount)
+                : metricUnavailable(financeUnavailableReason ?? undefined)
+            }
             change="0%"
           />
         ) : null}
@@ -342,15 +488,23 @@ export function DashboardPage() {
           <MetricCard
             icon={<UsersRound className="h-4 w-4" />}
             label="Total Customers (All Time)"
-            value={String(metrics.customerCount)}
+            value={
+              snapshot?.customers
+                ? String(snapshot.customers.total)
+                : metricUnavailable(snapshot?.errors.customers)
+            }
             change="0%"
           />
         ) : null}
-        {showFinance ? (
+        {showFinancePermission ? (
           <MetricCard
             icon={<CircleDollarSign className="h-4 w-4" />}
             label="Total sales (All Time)"
-            value={currency(metrics.totalSales)}
+            value={
+              finance
+                ? currency(finance.totalSales)
+                : metricUnavailable(financeUnavailableReason ?? undefined)
+            }
             change="0%"
           />
         ) : null}
@@ -358,15 +512,23 @@ export function DashboardPage() {
           <MetricCard
             icon={<RefreshCcw className="h-4 w-4" />}
             label="Payments received (All Time)"
-            value={currency(metrics.paymentsReceived)}
+            value={
+              finance
+                ? currency(finance.paymentsReceived)
+                : metricUnavailable(financeUnavailableReason ?? undefined)
+            }
             change="0%"
           />
         ) : null}
-        {showFinance ? (
+        {showFinancePermission ? (
           <MetricCard
             icon={<CircleDollarSign className="h-4 w-4" />}
             label="Outstanding (All Time)"
-            value={currency(metrics.outstanding)}
+            value={
+              finance
+                ? currency(finance.outstanding)
+                : metricUnavailable(financeUnavailableReason ?? undefined)
+            }
             change="0%"
           />
         ) : null}
@@ -374,7 +536,11 @@ export function DashboardPage() {
           <MetricCard
             icon={<UsersRound className="h-4 w-4" />}
             label="Total leads (All Time)"
-            value={String(metrics.leadCount)}
+            value={
+              snapshot?.leads
+                ? String(snapshot.leads.total)
+                : metricUnavailable(snapshot?.errors.leads)
+            }
             change="0%"
           />
         ) : null}
@@ -382,7 +548,11 @@ export function DashboardPage() {
           <MetricCard
             icon={<ShoppingBag className="h-4 w-4" />}
             label="Open deals (All Time)"
-            value={String(metrics.openDealCount)}
+            value={
+              snapshot?.deals
+                ? String(snapshot.deals.openCount)
+                : metricUnavailable(snapshot?.errors.deals)
+            }
             change="0%"
           />
         ) : null}
@@ -390,7 +560,15 @@ export function DashboardPage() {
           <MetricCard
             icon={<Package className="h-4 w-4" />}
             label="Low stock SKUs (All Time)"
-            value={String(metrics.lowStockCount)}
+            value={
+              inventory
+                ? String(inventory.lowStockCount)
+                : metricUnavailable(
+                    snapshot?.inventory.available === false
+                      ? snapshot.inventory.reason
+                      : undefined,
+                  )
+            }
             change="0%"
           />
         ) : null}
@@ -398,7 +576,7 @@ export function DashboardPage() {
 
       {showRevenueChart || showCollections ? (
         <div className="mb-5 grid min-w-0 gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.9fr)]">
-          {showRevenueChart ? (
+          {showRevenueChart && finance ? (
             <Panel
               title="Revenue Insights"
               action={
@@ -460,12 +638,12 @@ export function DashboardPage() {
               }
             >
               <p className="mb-2 text-xs text-muted-foreground">
-                Reporting period: {metrics.periodLabel}
+                Reporting period: {finance.periodLabel}
               </p>
               <div className="h-[280px] w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    data={metrics.revenueSeries}
+                    data={finance.revenueSeries}
                     margin={{ top: 12, right: 8, left: -8, bottom: 0 }}
                     barCategoryGap="18%"
                   >
@@ -546,19 +724,19 @@ export function DashboardPage() {
             </Panel>
           ) : null}
 
-          {showCollections ? (
+          {showCollections && finance ? (
             <Panel
               title="Collections Overview"
               action={<Package className="h-4 w-4 text-muted-foreground" />}
             >
               <p className="mb-1 text-center text-xs text-muted-foreground">
-                {metrics.periodLabel}
+                {finance.periodLabel}
               </p>
               <div className="relative mx-auto h-[220px] w-full max-w-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={metrics.salesGrowth}
+                      data={finance.salesGrowth}
                       dataKey="value"
                       startAngle={180}
                       endAngle={0}
@@ -587,7 +765,7 @@ export function DashboardPage() {
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-x-0 bottom-8 flex flex-col items-center">
                   <span className="text-3xl font-bold tracking-tight text-slate-800">
-                    {metrics.growthPercent}%
+                    {finance.growthPercent}%
                   </span>
                   <span className="mt-1 text-sm font-medium text-slate-500">
                     Collected vs period sales
@@ -596,8 +774,11 @@ export function DashboardPage() {
               </div>
               <div className="mt-2 grid grid-cols-2 gap-3">
                 {[
-                  ["Outstanding (All Time)", currency(metrics.outstanding)],
-                  ["Period collections", currency(metrics.periodCollections)],
+                  ["Outstanding (All Time)", currency(finance.outstanding)],
+                  [
+                    "Period collections",
+                    currency(finance.periodCollections),
+                  ],
                 ].map(([label, value]) => (
                   <div
                     key={label}
@@ -615,7 +796,7 @@ export function DashboardPage() {
         </div>
       ) : null}
 
-      {showRecentInvoices ? (
+      {showRecentInvoices && finance ? (
         <>
           <div className="mb-2 flex items-center justify-between gap-3">
             <h2 className="text-base font-bold tracking-tight">
@@ -629,7 +810,7 @@ export function DashboardPage() {
             </Link>
           </div>
           <DataTable
-            rows={metrics.recentInvoices}
+            rows={finance.recentInvoices}
             columns={salesColumns}
             compact
             searchPlaceholder="Search recent invoices…"
@@ -1223,12 +1404,17 @@ function LeadDetail({
 
 export function LeadsPage() {
   const { can } = useAuth();
-  const canCreate = can("leads", "create");
-  const canEdit = can("leads", "edit");
-  const canDelete = can("leads", "delete");
-  const canImport = can("leads", "import");
+  const mutationsEnabled = areLeadMutationsEnabled();
+  const conversionImportEnabled = areLeadConversionImportEnabled();
+  const canCreate = mutationsEnabled && can("leads", "create");
+  const canEdit = mutationsEnabled && can("leads", "edit");
+  const canDelete = mutationsEnabled && can("leads", "delete");
+  const canImport = conversionImportEnabled && can("leads", "import");
   const canExport = can("leads", "export");
-  const [leads, setLeads] = useState(() => loadLeads());
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Lead | null>(null);
   const [selected, setSelected] = useState<Lead | null>(null);
@@ -1237,6 +1423,33 @@ export function LeadsPage() {
   const [sourceFilter, setSourceFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [checked, setChecked] = useState<Set<string>>(new Set());
+
+  const refreshLeads = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const rows = await listLeadsForUi();
+      setLeads(rows);
+    } catch (error) {
+      setLeads([]);
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load leads for the active mode.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshLeads();
+  }, []);
+
+  const rejectConversionImport = () => {
+    notify.info(getLeadMutationDisabledMessage());
+  };
+
   const totalLeads = leads.length;
   const hotLeads = leads.filter((lead) => lead.status === "Hot").length;
   const convertedLeads = leads.filter(
@@ -1256,19 +1469,25 @@ export function LeadsPage() {
     color: ["#5685DD", "#449EA8", "#9271D0", "#43A980", "#DF9B60"][index % 5]!,
   }));
   const createLead = () => {
+    if (!canCreate || saving) return;
     setEditing(null);
     setFormOpen(true);
   };
   const editLead = (lead: Lead) => {
+    if (!canEdit || saving) return;
     setSelected(null);
     setEditing(lead);
     setFormOpen(true);
   };
-  const saveLead = (event: FormEvent<HTMLFormElement>) => {
+  const saveLead = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
+    if (!mutationsEnabled || (editing ? !canEdit : !canCreate)) {
+      notify.info("You do not have permission to save this lead.");
+      return;
+    }
     const form = new FormData(event.currentTarget);
-    const record: Lead = {
-      id: editing?.id ?? `lead-${Date.now()}`,
+    const payload = {
       name: String(form.get("name") ?? ""),
       company: String(form.get("company") ?? ""),
       phone: String(form.get("phone") ?? ""),
@@ -1279,28 +1498,77 @@ export function LeadsPage() {
       nextFollowUp: String(form.get("nextFollowUp") ?? "—"),
       notes: String(form.get("notes") ?? ""),
       owner: editing?.owner ?? "Jane Mitchell",
-      createdOn: editing?.createdOn ?? "27 Nov 2026",
+      createdOn:
+        editing?.createdOn ??
+        new Date().toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }),
     };
-    const next = editing
-      ? leads.map((lead) => (lead.id === editing.id ? record : lead))
-      : [record, ...leads];
-    setLeads(saveLeads(next));
-    setFormOpen(false);
-    recordAndToast({
-      module: "leads",
-      eventType: editing ? "lead.updated" : "lead.created",
-      title: editing ? "Lead updated" : "Lead created",
-      description: `${record.name} · ${record.company}`,
-      severity: "success",
-      operationStatus: "succeeded",
-      relatedRecordId: record.id,
-      relatedRoute: "/leads",
-      idempotencyKey: `lead-${editing ? "upd" : "add"}-${record.id}-${Date.now()}`,
-    });
+    setSaving(true);
+    try {
+      const record = editing
+        ? await updateLeadForUi(editing.id, payload)
+        : await createLeadForUi(payload);
+      await refreshLeads();
+      setFormOpen(false);
+      setEditing(null);
+      recordAndToast({
+        module: "leads",
+        eventType: editing ? "lead.updated" : "lead.created",
+        title: editing ? "Lead updated" : "Lead created",
+        description: `${record.name} · ${record.company}`,
+        severity: "success",
+        operationStatus: "succeeded",
+        relatedRecordId: record.id,
+        relatedRoute: "/leads",
+        idempotencyKey: `lead-${editing ? "upd" : "add"}-${record.id}-${Date.now()}`,
+      });
+    } catch (error) {
+      notify.info(
+        error instanceof Error
+          ? error.message
+          : "Unable to save the lead. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  const removeLead = async (lead: Lead) => {
+    if (!canDelete || saving) return;
+    setSaving(true);
+    try {
+      await deleteLeadForUi(lead.id);
+      await refreshLeads();
+      recordAndToast({
+        module: "leads",
+        eventType: "lead.deleted",
+        title: "Lead removed",
+        description: `${lead.name} was deleted.`,
+        severity: "warning",
+        operationStatus: "succeeded",
+        relatedRecordId: lead.id,
+        relatedRoute: "/leads",
+        idempotencyKey: `lead-del-${lead.id}-${Date.now()}`,
+      });
+    } catch (error) {
+      notify.info(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete the lead. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
   const convertLead = (lead: Lead) => {
+    if (!conversionImportEnabled) {
+      rejectConversionImport();
+      return;
+    }
     const customer = convertLeadToCustomer(lead);
-    setLeads(loadLeads());
+    void refreshLeads();
     setSelected(null);
     recordAndToast({
       module: "leads",
@@ -1362,7 +1630,13 @@ export function LeadsPage() {
           <ImportExportToolbar
             config={leadsImportConfig}
             records={filtered}
-            onImported={() => setLeads(loadLeads())}
+            onImported={() => {
+              if (!conversionImportEnabled) {
+                rejectConversionImport();
+                return;
+              }
+              void refreshLeads();
+            }}
             addNewLabel={canCreate ? "Add Lead" : undefined}
             onAddNew={canCreate ? createLead : undefined}
             includeImport={canImport}
@@ -1371,6 +1645,23 @@ export function LeadsPage() {
           />
         }
       />
+
+      {!conversionImportEnabled ? (
+        <div className="mb-4 rounded-xl border border-[#D7E4FF] bg-[#F8FBFF] px-4 py-3 text-sm text-muted-foreground">
+          {getLeadMutationDisabledMessage()}
+        </div>
+      ) : null}
+      {saving ? (
+        <div className="mb-4 text-sm text-muted-foreground">Saving lead…</div>
+      ) : null}
+      {loadError ? (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {loadError}
+        </div>
+      ) : null}
+      {loading ? (
+        <div className="mb-4 text-sm text-muted-foreground">Loading leads…</div>
+      ) : null}
 
       <section className="metric-grid mb-5 grid grid-cols-1 sm:mb-6 sm:grid-cols-2 xl:grid-cols-4">
         <LeadKpiCard
@@ -1608,25 +1899,7 @@ export function LeadsPage() {
                       onView={() => setSelected(lead)}
                       onEdit={canEdit ? () => editLead(lead) : undefined}
                       onDelete={
-                        canDelete
-                          ? () => {
-                              const next = leads.filter(
-                                (item) => item.id !== lead.id,
-                              );
-                              setLeads(saveLeads(next));
-                              recordAndToast({
-                                module: "leads",
-                                eventType: "lead.deleted",
-                                title: "Lead removed",
-                                description: `${lead.name} was deleted.`,
-                                severity: "warning",
-                                operationStatus: "succeeded",
-                                relatedRecordId: lead.id,
-                                relatedRoute: "/leads",
-                                idempotencyKey: `lead-del-${lead.id}-${Date.now()}`,
-                              });
-                            }
-                          : undefined
+                        canDelete ? () => void removeLead(lead) : undefined
                       }
                     />
                   </td>
@@ -1712,7 +1985,7 @@ export function LeadsPage() {
             lead={selected}
             onEdit={canEdit ? () => editLead(selected) : undefined}
             onConvert={
-              can("customers", "create")
+              conversionImportEnabled && can("customers", "create")
                 ? () => convertLead(selected)
                 : undefined
             }
@@ -2064,12 +2337,17 @@ function CustomerDetail({
 
 export function CustomersPage() {
   const { can } = useAuth();
-  const canCreate = can("customers", "create");
-  const canEdit = can("customers", "edit");
-  const canDelete = can("customers", "delete");
-  const canImport = can("customers", "import");
+  const mutationsEnabled = areCustomerMutationsEnabled();
+  const importEnabled = areCustomerImportEnabled();
+  const canCreate = mutationsEnabled && can("customers", "create");
+  const canEdit = mutationsEnabled && can("customers", "edit");
+  const canDelete = mutationsEnabled && can("customers", "delete");
+  const canImport = importEnabled && can("customers", "import");
   const canExport = can("customers", "export");
-  const [customers, setCustomers] = useState(() => loadCustomers());
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
   const [selected, setSelected] = useState<Customer | null>(null);
@@ -2078,6 +2356,33 @@ export function CustomersPage() {
   const [industryFilter, setIndustryFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [checked, setChecked] = useState<Set<string>>(new Set());
+
+  const refreshCustomers = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const rows = await listCustomersForUi();
+      setCustomers(rows);
+    } catch (error) {
+      setCustomers([]);
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load customers for the active mode.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshCustomers();
+  }, []);
+
+  const rejectImport = () => {
+    notify.info(getCustomerImportDisabledMessage());
+  };
+
   const totalCustomers = customers.length;
   const activeCustomers = customers.filter(
     (customer) => customer.status === "Active",
@@ -2086,27 +2391,33 @@ export function CustomersPage() {
     (customer) => customer.status !== "Active",
   ).length;
   const createCustomer = () => {
+    if (!canCreate || saving) return;
     setEditing(null);
     setFormOpen(true);
   };
   const editCustomer = (customer: Customer) => {
+    if (!canEdit || saving) return;
     setSelected(null);
     setEditing(customer);
     setFormOpen(true);
   };
-  const saveCustomer = (event: FormEvent<HTMLFormElement>) => {
+  const saveCustomer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
+    if (!mutationsEnabled || (editing ? !canEdit : !canCreate)) {
+      notify.info("You do not have permission to save this customer.");
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const phone = String(form.get("phone") ?? "");
-    const record: Customer = {
-      id: editing?.id ?? `customer-${Date.now()}`,
+    const payload = {
       name: String(form.get("name") ?? ""),
       company: String(form.get("company") ?? ""),
       phone,
       whatsappNumber: String(form.get("whatsappNumber") ?? phone),
       email: String(form.get("email") ?? ""),
       business: Number(form.get("business") ?? 0),
-      outstanding: Number(form.get("outstanding") ?? 0),
+      outstanding: editing?.outstanding ?? 0,
       status: String(form.get("status") ?? "Active"),
       industry: String(form.get("industry") ?? "Services"),
       deals: Number(form.get("deals") ?? 0),
@@ -2117,31 +2428,65 @@ export function CustomersPage() {
       gstin: String(form.get("gstin") ?? ""),
       notes: String(form.get("notes") ?? ""),
     };
-    const next = editing
-      ? customers.map((customer) =>
-          customer.id === editing.id
-            ? {
-                ...record,
-                outstanding: editing.outstanding,
-                business: editing.business || record.business,
-              }
-            : customer,
-        )
-      : [{ ...record, outstanding: 0 }, ...customers];
-    setCustomers(saveCustomers(next));
-    setCustomers(recomputeCustomerOutstanding());
-    setFormOpen(false);
-    recordAndToast({
-      module: "customers",
-      eventType: editing ? "customer.updated" : "customer.created",
-      title: editing ? "Customer updated" : "Customer created",
-      description: `${record.name} · ${record.company}`,
-      severity: "success",
-      operationStatus: "succeeded",
-      relatedRecordId: record.id,
-      relatedRoute: "/customers",
-      idempotencyKey: `customer-${editing ? "upd" : "add"}-${record.id}-${Date.now()}`,
-    });
+    setSaving(true);
+    try {
+      const record = editing
+        ? await updateCustomerForUi(editing.id, {
+            ...payload,
+            business: editing.business || payload.business,
+            outstanding: editing.outstanding,
+          })
+        : await createCustomerForUi({ ...payload, outstanding: 0 });
+      await refreshCustomers();
+      setFormOpen(false);
+      setEditing(null);
+      recordAndToast({
+        module: "customers",
+        eventType: editing ? "customer.updated" : "customer.created",
+        title: editing ? "Customer updated" : "Customer created",
+        description: `${record.name} · ${record.company}`,
+        severity: "success",
+        operationStatus: "succeeded",
+        relatedRecordId: record.id,
+        relatedRoute: "/customers",
+        idempotencyKey: `customer-${editing ? "upd" : "add"}-${record.id}-${Date.now()}`,
+      });
+    } catch (error) {
+      notify.info(
+        error instanceof Error
+          ? error.message
+          : "Unable to save the customer. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  const removeCustomer = async (customer: Customer) => {
+    if (!canDelete || saving) return;
+    setSaving(true);
+    try {
+      await deleteCustomerForUi(customer.id);
+      await refreshCustomers();
+      recordAndToast({
+        module: "customers",
+        eventType: "customer.deleted",
+        title: "Customer removed",
+        description: `${customer.name} was deleted.`,
+        severity: "warning",
+        operationStatus: "succeeded",
+        relatedRecordId: customer.id,
+        relatedRoute: "/customers",
+        idempotencyKey: `customer-del-${customer.id}-${Date.now()}`,
+      });
+    } catch (error) {
+      notify.info(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete the customer. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
   const statuses = ["Active", "Inactive", "Blocked"];
   const industries = [
@@ -2200,8 +2545,11 @@ export function CustomersPage() {
             config={customersImportConfig}
             records={filtered}
             onImported={() => {
-              setCustomers(loadCustomers());
-              setCustomers(recomputeCustomerOutstanding());
+              if (!importEnabled) {
+                rejectImport();
+                return;
+              }
+              void refreshCustomers();
             }}
             addNewLabel={canCreate ? "Add Customer" : undefined}
             onAddNew={canCreate ? createCustomer : undefined}
@@ -2211,6 +2559,27 @@ export function CustomersPage() {
           />
         }
       />
+
+      {!importEnabled ? (
+        <div className="mb-4 rounded-xl border border-[#D7E4FF] bg-[#F8FBFF] px-4 py-3 text-sm text-muted-foreground">
+          {getCustomerImportDisabledMessage()}
+        </div>
+      ) : null}
+      {saving ? (
+        <div className="mb-4 text-sm text-muted-foreground">
+          Saving customer…
+        </div>
+      ) : null}
+      {loadError ? (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {loadError}
+        </div>
+      ) : null}
+      {loading ? (
+        <div className="mb-4 text-sm text-muted-foreground">
+          Loading customers…
+        </div>
+      ) : null}
 
       <section className="metric-grid mb-5 grid grid-cols-1 sm:mb-6 sm:grid-cols-2 xl:grid-cols-4">
         <LeadKpiCard
@@ -2622,21 +2991,7 @@ export function CustomersPage() {
                       onDelete={
                         canDelete
                           ? () => {
-                              const next = customers.filter(
-                                (item) => item.id !== customer.id,
-                              );
-                              setCustomers(saveCustomers(next));
-                              recordAndToast({
-                                module: "customers",
-                                eventType: "customer.deleted",
-                                title: "Customer removed",
-                                description: `${customer.name} was deleted.`,
-                                severity: "warning",
-                                operationStatus: "succeeded",
-                                relatedRecordId: customer.id,
-                                relatedRoute: "/customers",
-                                idempotencyKey: `customer-del-${customer.id}-${Date.now()}`,
-                              });
+                              void removeCustomer(customer);
                             }
                           : undefined
                       }
@@ -2971,13 +3326,17 @@ function DealPipelineOverview() {
 
 function DealForm({
   editing,
+  customers,
   onSave,
   onCancel,
 }: {
   editing: Deal | null;
+  customers: Array<{ id: string; company: string }>;
   onSave: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
 }) {
+  const defaultCustomer =
+    editing?.customer || customers[0]?.company || "";
   return (
     <DialogContent
       key={editing?.id ?? "new-deal"}
@@ -3000,17 +3359,12 @@ function DealForm({
             />
           </FormField>
           <FormField label="Customer">
-            <Select
-              name="customer"
-              defaultValue={
-                editing?.customer ?? loadCustomers()[0]?.company ?? ""
-              }
-            >
+            <Select name="customer" defaultValue={defaultCustomer}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {loadCustomers().map((customer) => (
+                {customers.map((customer) => (
                   <SelectItem key={customer.id} value={customer.company}>
                     {customer.company}
                   </SelectItem>
@@ -3070,15 +3424,54 @@ function DealForm({
 
 export function DealsPage() {
   const { can } = useAuth();
-  const canCreate = can("deals", "create");
-  const canEdit = can("deals", "edit");
-  const canDelete = can("deals", "delete");
-  const [deals, setDeals] = useState(() => loadDeals());
+  const mutationsEnabled = areDealMutationsEnabled();
+  const canCreate = mutationsEnabled && can("deals", "create");
+  const canEdit = mutationsEnabled && can("deals", "edit");
+  const canDelete = mutationsEnabled && can("deals", "delete");
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [customerOptions, setCustomerOptions] = useState<
+    Array<{ id: string; company: string }>
+  >([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [view, setView] = useState<"list" | "kanban">("kanban");
   const [trendMode, setTrendMode] = useState<"value" | "count">("value");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Deal | null>(null);
   const [selected, setSelected] = useState<Deal | null>(null);
+
+  const refreshDeals = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [dealRows, customerRows] = await Promise.all([
+        listDealsForUi(),
+        listCustomersForUi().catch(() => [] as Customer[]),
+      ]);
+      setDeals(dealRows);
+      setCustomerOptions(
+        customerRows.map((customer) => ({
+          id: customer.id,
+          company: customer.company,
+        })),
+      );
+    } catch (error) {
+      setDeals([]);
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load deals for the active mode.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshDeals();
+  }, []);
+
   const totalDealValue = deals.reduce((sum, deal) => sum + deal.value, 0);
   const openDeals = deals.filter(
     (deal) => deal.stage !== "Won" && deal.stage !== "Lost",
@@ -3136,12 +3529,13 @@ export function DealsPage() {
     };
   });
   const createDeal = (stage?: string) => {
+    if (!canCreate || saving) return;
     setEditing(
       stage
         ? {
             id: "",
             name: "",
-            customer: loadCustomers()[0]?.company ?? "",
+            customer: customerOptions[0]?.company ?? "",
             value: 0,
             stage,
             closingDate: "2026-05-31",
@@ -3152,44 +3546,87 @@ export function DealsPage() {
     setFormOpen(true);
   };
   const editDeal = (deal: Deal) => {
+    if (!canEdit || saving) return;
     setSelected(null);
     setEditing(deal);
     setFormOpen(true);
   };
-  const saveDeal = (event: FormEvent<HTMLFormElement>) => {
+  const saveDeal = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
+    const isEdit = Boolean(editing?.id && editing.id.length > 0);
+    if (!mutationsEnabled || (isEdit ? !canEdit : !canCreate)) {
+      notify.info("You do not have permission to save this deal.");
+      return;
+    }
     const form = new FormData(event.currentTarget);
-    const record: Deal = {
-      id:
-        editing?.id && editing.id.length > 0
-          ? editing.id
-          : `deal-${Date.now()}`,
+    const matchedCustomer = customerOptions.find(
+      (customer) => customer.company === String(form.get("customer") ?? ""),
+    );
+    const payload = {
       name: String(form.get("name") ?? ""),
       customer: String(form.get("customer") ?? ""),
+      customerId: matchedCustomer?.id ?? null,
       value: Number(form.get("value") ?? 0),
       stage: String(form.get("stage") ?? editing?.stage ?? "New"),
       closingDate: String(form.get("closingDate") ?? ""),
       probability: Number(form.get("probability") ?? 0),
     };
-    const next =
-      editing?.id && editing.id.length > 0
-        ? deals.map((deal) => (deal.id === editing.id ? record : deal))
-        : [record, ...deals];
-    setDeals(saveDeals(next));
-    setFormOpen(false);
-    recordAndToast({
-      module: "deals",
-      eventType:
-        editing?.id && editing.id.length > 0 ? "deal.updated" : "deal.created",
-      title:
-        editing?.id && editing.id.length > 0 ? "Deal updated" : "Deal created",
-      description: `${record.name} · ${record.customer}`,
-      severity: "success",
-      operationStatus: "succeeded",
-      relatedRecordId: record.id,
-      relatedRoute: "/deals",
-      idempotencyKey: `deal-${record.id}-${Date.now()}`,
-    });
+    setSaving(true);
+    try {
+      const record = isEdit
+        ? await updateDealForUi(editing!.id, payload)
+        : await createDealForUi(payload);
+      await refreshDeals();
+      setFormOpen(false);
+      setEditing(null);
+      recordAndToast({
+        module: "deals",
+        eventType: isEdit ? "deal.updated" : "deal.created",
+        title: isEdit ? "Deal updated" : "Deal created",
+        description: `${record.name} · ${record.customer}`,
+        severity: "success",
+        operationStatus: "succeeded",
+        relatedRecordId: record.id,
+        relatedRoute: "/deals",
+        idempotencyKey: `deal-${record.id}-${Date.now()}`,
+      });
+    } catch (error) {
+      notify.info(
+        error instanceof Error
+          ? error.message
+          : "Unable to save the deal. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  const removeDeal = async (deal: Deal) => {
+    if (!canDelete || saving) return;
+    setSaving(true);
+    try {
+      await deleteDealForUi(deal.id);
+      await refreshDeals();
+      recordAndToast({
+        module: "deals",
+        eventType: "deal.deleted",
+        title: "Deal removed",
+        description: `${deal.name} was deleted.`,
+        severity: "warning",
+        operationStatus: "succeeded",
+        relatedRecordId: deal.id,
+        relatedRoute: "/deals",
+        idempotencyKey: `deal-del-${deal.id}-${Date.now()}`,
+      });
+    } catch (error) {
+      notify.info(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete the deal. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
   const columns: DataColumn<Deal>[] = [
     {
@@ -3235,19 +3672,7 @@ export function DealsPage() {
           onDelete={
             canDelete
               ? () => {
-                  const next = deals.filter((item) => item.id !== row.id);
-                  setDeals(saveDeals(next));
-                  recordAndToast({
-                    module: "deals",
-                    eventType: "deal.deleted",
-                    title: "Deal removed",
-                    description: `${row.name} was deleted.`,
-                    severity: "warning",
-                    operationStatus: "succeeded",
-                    relatedRecordId: row.id,
-                    relatedRoute: "/deals",
-                    idempotencyKey: `deal-del-${row.id}-${Date.now()}`,
-                  });
+                  void removeDeal(row);
                 }
               : undefined
           }
@@ -3274,6 +3699,18 @@ export function DealsPage() {
           ) : null
         }
       />
+
+      {saving ? (
+        <div className="mb-4 text-sm text-muted-foreground">Saving deal…</div>
+      ) : null}
+      {loadError ? (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {loadError}
+        </div>
+      ) : null}
+      {loading ? (
+        <div className="mb-4 text-sm text-muted-foreground">Loading deals…</div>
+      ) : null}
 
       <section className="metric-grid mb-5 grid grid-cols-1 sm:mb-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(200px,1.35fr)_repeat(4,minmax(140px,1fr))]">
         <LeadKpiCard
@@ -3703,6 +4140,7 @@ export function DealsPage() {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DealForm
           editing={editing}
+          customers={customerOptions}
           onSave={saveDeal}
           onCancel={() => setFormOpen(false)}
         />

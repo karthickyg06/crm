@@ -87,6 +87,7 @@ describe("Phase 2/3 tenancy migrations (local artifacts)", () => {
     type OrgRow = Database["public"]["Tables"]["organizations"]["Row"];
     type MembershipRow =
       Database["public"]["Tables"]["organization_memberships"]["Row"];
+    type LeadRow = Database["public"]["Tables"]["leads"]["Row"];
     const org: OrgRow = {
       id: "00000000-0000-0000-0000-000000000001",
       name: "Acme",
@@ -107,8 +108,28 @@ describe("Phase 2/3 tenancy migrations (local artifacts)", () => {
       created_at: org.created_at,
       updated_at: org.updated_at,
     };
+    const lead: LeadRow = {
+      id: "00000000-0000-0000-0000-000000000010",
+      organization_id: org.id,
+      legacy_id: "l1",
+      name: "Sample Lead",
+      company: "Sample Co",
+      phone: "",
+      email: "",
+      source: "Website",
+      status: "New",
+      value: 0,
+      next_follow_up_label: "",
+      notes: "",
+      owner_name: "",
+      created_on_label: "",
+      converted_customer_id: null,
+      created_at: org.created_at,
+      updated_at: org.updated_at,
+    };
     expect(org.slug).toBe("acme");
     expect(membership.is_owner).toBe(true);
+    expect(lead.organization_id).toBe(org.id);
   });
 
   it("includes a deferred security test script for post-apply verification", () => {

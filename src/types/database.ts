@@ -1,6 +1,9 @@
 /**
  * Generated from project jurfixizjquipugmgqtc (public schema).
  * Regenerated after Phase 2/3 remote migration apply.
+ * Extended for Phase 6A CRM tables (customers/leads/deals + import metadata)
+ * from the approved local migration 20261201103000_crm_leads_customers_deals.sql
+ * because Lovable MCP type regeneration was unavailable in this environment.
  */
 
 export type Json =
@@ -434,6 +437,303 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "roles_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      customers: {
+        Row: {
+          id: string;
+          organization_id: string;
+          legacy_id: string | null;
+          name: string;
+          company: string;
+          phone: string;
+          whatsapp_number: string;
+          email: string;
+          business_total: number;
+          outstanding: number;
+          status: string;
+          industry: string;
+          deals_count: number;
+          owner_name: string;
+          created_on_label: string;
+          billing_address: string;
+          shipping_address: string;
+          gstin: string;
+          notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          legacy_id?: string | null;
+          name: string;
+          company?: string;
+          phone?: string;
+          whatsapp_number?: string;
+          email?: string;
+          business_total?: number;
+          outstanding?: number;
+          status?: string;
+          industry?: string;
+          deals_count?: number;
+          owner_name?: string;
+          created_on_label?: string;
+          billing_address?: string;
+          shipping_address?: string;
+          gstin?: string;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          legacy_id?: string | null;
+          name?: string;
+          company?: string;
+          phone?: string;
+          whatsapp_number?: string;
+          email?: string;
+          business_total?: number;
+          outstanding?: number;
+          status?: string;
+          industry?: string;
+          deals_count?: number;
+          owner_name?: string;
+          created_on_label?: string;
+          billing_address?: string;
+          shipping_address?: string;
+          gstin?: string;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customers_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      leads: {
+        Row: {
+          id: string;
+          organization_id: string;
+          legacy_id: string | null;
+          name: string;
+          company: string;
+          phone: string;
+          email: string;
+          source: string;
+          status: string;
+          value: number;
+          next_follow_up_label: string;
+          notes: string;
+          owner_name: string;
+          created_on_label: string;
+          converted_customer_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          legacy_id?: string | null;
+          name: string;
+          company?: string;
+          phone?: string;
+          email?: string;
+          source?: string;
+          status?: string;
+          value?: number;
+          next_follow_up_label?: string;
+          notes?: string;
+          owner_name?: string;
+          created_on_label?: string;
+          converted_customer_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          legacy_id?: string | null;
+          name?: string;
+          company?: string;
+          phone?: string;
+          email?: string;
+          source?: string;
+          status?: string;
+          value?: number;
+          next_follow_up_label?: string;
+          notes?: string;
+          owner_name?: string;
+          created_on_label?: string;
+          converted_customer_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "leads_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "leads_converted_customer_id_fkey";
+            columns: ["converted_customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      deals: {
+        Row: {
+          id: string;
+          organization_id: string;
+          legacy_id: string | null;
+          name: string;
+          customer_id: string | null;
+          customer_name: string;
+          value: number;
+          stage: string;
+          closing_date: string | null;
+          closing_date_label: string;
+          probability: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          legacy_id?: string | null;
+          name: string;
+          customer_id?: string | null;
+          customer_name?: string;
+          value?: number;
+          stage?: string;
+          closing_date?: string | null;
+          closing_date_label?: string;
+          probability?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          legacy_id?: string | null;
+          name?: string;
+          customer_id?: string | null;
+          customer_name?: string;
+          value?: number;
+          stage?: string;
+          closing_date?: string | null;
+          closing_date_label?: string;
+          probability?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "deals_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "deals_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      data_import_batches: {
+        Row: {
+          id: string;
+          organization_id: string;
+          source_kind: string;
+          entity: string;
+          content_hash: string;
+          record_count: number;
+          status: string;
+          notes: string;
+          created_at: string;
+          applied_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          source_kind: string;
+          entity: string;
+          content_hash: string;
+          record_count?: number;
+          status?: string;
+          notes?: string;
+          created_at?: string;
+          applied_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          source_kind?: string;
+          entity?: string;
+          content_hash?: string;
+          record_count?: number;
+          status?: string;
+          notes?: string;
+          created_at?: string;
+          applied_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "data_import_batches_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      data_id_mappings: {
+        Row: {
+          organization_id: string;
+          entity: string;
+          legacy_id: string;
+          supabase_id: string;
+          created_at: string;
+        };
+        Insert: {
+          organization_id: string;
+          entity: string;
+          legacy_id: string;
+          supabase_id: string;
+          created_at?: string;
+        };
+        Update: {
+          organization_id?: string;
+          entity?: string;
+          legacy_id?: string;
+          supabase_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "data_id_mappings_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
